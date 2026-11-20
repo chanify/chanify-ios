@@ -12,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface CHLogic : CHAppLogic
 
 + (instancetype)shared;
++ (NSArray<NSString *> *)notificationSoundNames;
 
 
 @end

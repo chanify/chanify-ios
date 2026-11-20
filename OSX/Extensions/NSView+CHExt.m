@@ -13,6 +13,7 @@
 
 static const char *kTagTagKey       = "TagTagKey";
 static const char *kTintColorTagKey = "TintColorTagKey";
+static const char *kBackgroundColorTagKey = "BackgroundColorTagKey";
 
 @dynamic chClipsToBounds;
 @dynamic tintColor;
@@ -50,8 +51,17 @@ static const char *kTintColorTagKey = "TintColorTagKey";
 }
 
 - (void)setBackgroundColor:(NSColor *)color {
+    objc_setAssociatedObject(self, kBackgroundColorTagKey, color, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     self.wantsLayer = YES;
-    self.layer.backgroundColor = color.CGColor;
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        self.layer.backgroundColor = color.CGColor;
+    }];
+}
+
+- (void)chRefreshBackgroundColors {
+    NSColor *color = objc_getAssociatedObject(self, kBackgroundColorTagKey);
+    if (color != nil) [self setBackgroundColor:color];
+    for (NSView *view in self.subviews) [view chRefreshBackgroundColors];
 }
 
 - (void)setChClipsToBounds:(BOOL)val {

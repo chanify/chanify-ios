@@ -14,8 +14,12 @@
 #import "CHPreviewItem.h"
 #import "CHRouter.h"
 #import "CHLogic.h"
+#import "CHMessageModel.h"
 
 @interface CHMsgsDataSource () <CHMessageSource>
+
+@property (nonatomic, readwrite, getter=isBrowsingHistory) BOOL browsingHistory;
+@property (nonatomic) NSUInteger pagingGeneration;
 
 @property (nonatomic, readonly, strong) NSString *cid;
 @property (nonatomic, nullable, strong) CHLoadMoreView *headerView;
@@ -58,17 +62,47 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHCellConfiguration *> CHConver
             }
             return self.headerView;
         };
-        [self reset:NO];
     }
     return self;
 }
 
 - (void)reset:(BOOL)animated {
+    ++self.pagingGeneration;
+    self.browsingHistory = NO;
+    self.headerView.status = CHLoadStatusNormal;
     CHConversationDiffableSnapshot *snapshot = [CHConversationDiffableSnapshot new];
     [snapshot appendSectionsWithIdentifiers:@[@"main"]];
     [self applySnapshot:snapshot animatingDifferences:NO];
     
     [self loadLatestMessage:animated];
+}
+
+- (BOOL)showMessageWithMID:(NSString *)mid {
+    NSArray<CHMessageModel *> *messages = [CHLogic.shared.userDataSource messagesNearMID:mid channelID:self.cid count:kCHMessageListPageSize];
+    NSArray<CHCellConfiguration *> *cells = [self calcItems:messages last:nil];
+    CHCellConfiguration *target = nil;
+    for (CHCellConfiguration *cell in cells) {
+        if ([cell.mid isEqualToString:mid] && ![cell isKindOfClass:CHDateCellConfiguration.class]) {
+            target = cell;
+            break;
+        }
+    }
+    if (target == nil) return NO;
+
+    ++self.pagingGeneration;
+    self.browsingHistory = YES;
+    self.headerView.status = CHLoadStatusNormal;
+    CHConversationDiffableSnapshot *snapshot = [CHConversationDiffableSnapshot new];
+    [snapshot appendSectionsWithIdentifiers:@[@"main"]];
+    [snapshot appendItemsWithIdentifiers:cells];
+    [self applySnapshot:snapshot animatingDifferences:NO];
+    [self.collectionView layoutSubtreeIfNeeded];
+    NSIndexPath *path = [self indexPathForItemIdentifier:target];
+    if (path != nil) {
+        [self.collectionView scrollToItemsAtIndexPaths:[NSSet setWithObject:path] scrollPosition:NSCollectionViewScrollPositionCenteredVertically];
+    }
+    [self updateHeaderView];
+    return YES;
 }
 
 - (CGSize)sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
@@ -91,15 +125,40 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHCellConfiguration *> CHConver
 - (void)scrollViewDidScroll {
     if (self.headerView != nil && self.headerView.status == CHLoadStatusNormal) {
         self.headerView.status = ([self.collectionView numberOfItemsInSection:0] > 0 ? CHLoadStatusLoading : CHLoadStatusFinish);
+        NSUInteger generation = self.pagingGeneration;
         @weakify(self);
         dispatch_main_after(kCHLoadingDuration, ^{
             @strongify(self);
+            if (generation != self.pagingGeneration) return;
             [self loadEarlistMessage];
         });
     }
 }
 
+- (void)loadNewerMessages {
+    if (!self.isBrowsingHistory) return;
+    CHConversationDiffableSnapshot *snapshot = self.snapshot;
+    CHCellConfiguration *last = snapshot.itemIdentifiers.lastObject;
+    if (last == nil) {
+        [self reset:NO];
+        return;
+    }
+    NSArray<CHMessageModel *> *messages = [CHLogic.shared.userDataSource messagesAfterMID:last.mid
+        channelID:self.cid count:kCHMessageListPageSize + 1];
+    self.browsingHistory = messages.count > kCHMessageListPageSize;
+    if (!messages.count) return;
+    if (self.isBrowsingHistory) {
+        messages = [messages subarrayWithRange:NSMakeRange(1, kCHMessageListPageSize)];
+    }
+    NSPoint offset = self.scroller.documentVisibleRect.origin;
+    [snapshot appendItemsWithIdentifiers:[self calcItems:messages last:last.date]];
+    [self applySnapshot:snapshot animatingDifferences:NO];
+    [self.scroller layoutSubtreeIfNeeded];
+    [self.scroller.documentView scrollPoint:offset];
+}
+
 - (void)loadLatestMessage:(BOOL)animated {
+    if (self.isBrowsingHistory) return;
     NSDate *last = nil;
     NSString *to = @"";
     NSString *from = @"7FFFFFFFFFFFFFFF";
@@ -117,10 +176,58 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHCellConfiguration *> CHConver
         @weakify(self);
         dispatch_main_async(^{
             @strongify(self);
+            if (self.isBrowsingHistory) return;
             [self scrollToBottom:animated];
             [self updateHeaderView];
         });
     }
+}
+
+- (void)messagesUpdated:(NSArray<NSString *> *)mids {
+    CHConversationDiffableSnapshot *snapshot = self.snapshot;
+    NSMutableArray<CHCellConfiguration *> *messages = [NSMutableArray new];
+    NSMutableSet<NSString *> *displayed = [NSMutableSet new];
+    for (CHCellConfiguration *cell in snapshot.itemIdentifiers) {
+        if (![cell isKindOfClass:CHDateCellConfiguration.class]) {
+            [messages addObject:cell];
+            [displayed addObject:cell.mid];
+        }
+    }
+    NSString *first = messages.firstObject.mid;
+    NSString *last = messages.lastObject.mid;
+    BOOL inserted = NO;
+    for (NSString *mid in mids) {
+        if (first == nil || [displayed containsObject:mid] ||
+            [mid compare:first] == NSOrderedAscending || [mid compare:last] == NSOrderedDescending) continue;
+        CHMessageModel *message = [CHLogic.shared.userDataSource messageWithMID:mid];
+        if (![message.channel.base64Code isEqualToString:self.cid]) continue;
+        [messages addObject:[CHCellConfiguration cellConfiguration:message]];
+        [displayed addObject:mid];
+        inserted = YES;
+    }
+    if (inserted) {
+        NSArray<NSString *> *selection = self.selectedMessageIDs;
+        NSPoint offset = self.scroller.documentVisibleRect.origin;
+        [messages sortUsingComparator:^NSComparisonResult(CHCellConfiguration *left, CHCellConfiguration *right) {
+            return [left.mid compare:right.mid];
+        }];
+        CHConversationDiffableSnapshot *updated = [CHConversationDiffableSnapshot new];
+        [updated appendSectionsWithIdentifiers:@[@"main"]];
+        [updated appendItemsWithIdentifiers:[self cellsByAddingDates:messages last:nil]];
+        [self applySnapshot:updated animatingDifferences:NO];
+        [self.scroller layoutSubtreeIfNeeded];
+        [self.scroller.documentView scrollPoint:offset];
+        if (self.collectionView.isSelectable) {
+            NSMutableSet<NSIndexPath *> *paths = [NSMutableSet new];
+            for (CHCellConfiguration *cell in messages) {
+                if (![selection containsObject:cell.mid]) continue;
+                NSIndexPath *path = [self indexPathForItemIdentifier:cell];
+                if (path != nil) [paths addObject:path];
+            }
+            self.collectionView.selectionIndexPaths = paths;
+        }
+    }
+    [self loadLatestMessage:YES];
 }
 
 - (void)deleteMessage:(nullable CHMessageModel *)model animated:(BOOL)animated {
@@ -129,6 +236,7 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHCellConfiguration *> CHConver
         CHCellConfiguration *item = [CHCellConfiguration cellConfiguration:model];
         NSMutableArray<CHCellConfiguration *> *deleteItems = [NSMutableArray arrayWithObject:item];
         NSInteger idx = [snapshot indexOfItemIdentifier:item];
+        if (idx == NSNotFound) return;
         if (idx > 0) {
             NSArray<CHCellConfiguration *> *items = snapshot.itemIdentifiers;
             CHCellConfiguration *prev = [items objectAtIndex:idx - 1];
@@ -175,8 +283,24 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHCellConfiguration *> CHConver
     }
 }
 
-- (void)selectItemWithIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
-    [self.collectionView deselectItemsAtIndexPaths:indexPaths];
+- (NSSet<NSIndexPath *> *)messageIndexPathsFromIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
+    NSMutableSet<NSIndexPath *> *messages = [NSMutableSet setWithCapacity:indexPaths.count];
+    for (NSIndexPath *path in indexPaths) {
+        CHCellConfiguration *cell = [self itemIdentifierForIndexPath:path];
+        if (cell != nil && ![cell isKindOfClass:CHDateCellConfiguration.class]) {
+            [messages addObject:path];
+        }
+    }
+    return messages;
+}
+
+- (NSArray<NSString *> *)selectedMessageIDs {
+    NSMutableArray<NSString *> *mids = [NSMutableArray new];
+    for (NSIndexPath *path in [self messageIndexPathsFromIndexPaths:self.collectionView.selectionIndexPaths]) {
+        CHCellConfiguration *cell = [self itemIdentifierForIndexPath:path];
+        [mids addObject:cell.mid];
+    }
+    return mids;
 }
 
 #pragma mark - CHMessageSource
@@ -262,28 +386,37 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHCellConfiguration *> CHConver
         NSArray<CHMessageModel *> *items = [CHLogic.shared.userDataSource messageWithCID:self.cid from:item.mid to:@"" count:kCHMessageListPageSize];
         self.headerView.status = (items.count < kCHMessageListPageSize ? CHLoadStatusFinish : CHLoadStatusNormal);
         if (items.count > 0) {
-            NSMutableArray<CHCellConfiguration *> *selectedCells = nil;
+            NSMutableArray<CHCellConfiguration *> *selectedCells = [NSMutableArray new];
+            for (NSIndexPath *path in [self messageIndexPathsFromIndexPaths:self.collectionView.selectionIndexPaths]) {
+                [selectedCells addObject:[self itemIdentifierForIndexPath:path]];
+            }
             [self performAndKeepOffset:^{
                 NSArray<CHCellConfiguration *> *cells = [self calcItems:items last:nil];
                 CHConversationDiffableSnapshot *snapshot = self.snapshot;
                 [snapshot insertItemsWithIdentifiers:cells beforeItemWithIdentifier:item];
                 [self applySnapshot:snapshot animatingDifferences:NO];
             }];
-            if (selectedCells.count > 0) {
-                for (CHCellConfiguration *cell in selectedCells) {
-                    NSIndexPath *indexPath = [self indexPathForItemIdentifier:cell];
-                    [self.collectionView selectItemsAtIndexPaths:[NSSet setWithObject:indexPath] scrollPosition:NSCollectionViewScrollPositionNone];
-                }
+            NSMutableSet<NSIndexPath *> *selection = [NSMutableSet setWithCapacity:selectedCells.count];
+            for (CHCellConfiguration *cell in selectedCells) {
+                NSIndexPath *path = [self indexPathForItemIdentifier:cell];
+                if (path != nil) [selection addObject:path];
             }
+            if (self.collectionView.isSelectable) self.collectionView.selectionIndexPaths = selection;
         }
     }
 }
 
 - (NSArray<CHCellConfiguration *> *)calcItems:(NSArray<CHMessageModel *> *)items last:(NSDate *)last {
-    NSInteger count = items.count;
     NSMutableArray<CHCellConfiguration *> *cells = [NSMutableArray arrayWithCapacity:items.count];
-    for (NSInteger index = count - 1; index >= 0; index--) {
-        CHCellConfiguration *item = [CHCellConfiguration cellConfiguration:[items objectAtIndex:index]];
+    for (CHMessageModel *message in items.reverseObjectEnumerator) {
+        [cells addObject:[CHCellConfiguration cellConfiguration:message]];
+    }
+    return [self cellsByAddingDates:cells last:last];
+}
+
+- (NSArray<CHCellConfiguration *> *)cellsByAddingDates:(NSArray<CHCellConfiguration *> *)messages last:(NSDate *)last {
+    NSMutableArray<CHCellConfiguration *> *cells = [NSMutableArray arrayWithCapacity:messages.count];
+    for (CHCellConfiguration *item in messages) {
         if (last == nil || [item.date timeIntervalSinceDate:last] > kCHMessageListDateDiff) {
             CHCellConfiguration *itm = [CHDateCellConfiguration cellConfiguration:item.mid];
             last = itm.date;

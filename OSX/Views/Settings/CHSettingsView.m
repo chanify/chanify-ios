@@ -6,6 +6,14 @@
 //
 
 #import "CHSettingsView.h"
+#import <CoreImage/CoreImage.h>
+#import "CHUserModel.h"
+#import "CHSecKey.h"
+#import "CHRouter+OSX.h"
+#import "CHDataItemsViewPage.h"
+#import "CHLogic+OSX.h"
+#import "CHNSDataSource.h"
+#import "CHTheme.h"
 #import "CHWebFileManager.h"
 #import "CHWebImageManager.h"
 #import "CHWebAudioManager.h"
@@ -17,11 +25,22 @@
 
 @interface CHSettingsView () <CHWebCacheManagerDelegate>
 
+@property (nonatomic) BOOL deletingAccount;
 @property (nonatomic, readonly, strong) CHFormView *formView;
+@property (nonatomic, nullable, strong) NSSound *soundPreview;
 
 @end
 
 @implementation CHSettingsView
+
+static NSArray<NSString *> *appearanceTitles(void) {
+    return @[@"Follow System".localized, @"Light".localized, @"Dark".localized];
+}
+
+static NSString *notificationSoundTitle(NSString *name) {
+    if ([name isEqualToString:@"silent"]) return @"Silent".localized;
+    return [CHLogic.notificationSoundNames containsObject:name] ? name : @"Default".localized;
+}
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
     if (self = [super initWithFrame:frameRect]) {
@@ -111,6 +130,41 @@
     CHFormSection *section;
     CHForm *form = [CHForm formWithTitle:@"Settings".localized];
     
+    __weak typeof(self) weakSelf = self;
+    [form addFormSection:(section = [CHFormSection sectionWithTitle:@"ACCOUNT".localized])];
+    [section addFormItem:[CHFormButtonItem itemWithName:@"backup-account" title:@"Backup Account".localized action:^(CHFormItem *itm) {
+        [weakSelf exportAccount];
+    }]];
+    [section addFormItem:[CHFormButtonItem itemWithName:@"delete-account" title:@"Delete Account".localized action:^(CHFormItem *itm) {
+        [weakSelf confirmDeleteAccount];
+    }]];
+
+    [form addFormSection:(section = [CHFormSection sectionWithTitle:@"GENERAL".localized])];
+    CHFormValueItem *appearance = [CHFormValueItem itemWithName:@"appearance" title:@"Appearance".localized
+        value:appearanceTitles()[CHTheme.shared.macAppearance]];
+    appearance.action = ^(CHFormItem *itm) {
+        [weakSelf chooseAppearance:(CHFormValueItem *)itm];
+    };
+    [section addFormItem:appearance];
+
+    CHFormValueItem *notification = [CHFormValueItem itemWithName:@"notification" title:@"System Notification Settings".localized];
+    notification.action = ^(CHFormItem *itm) {
+        NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.Notifications-Settings.extension"];
+        if (![NSWorkspace.sharedWorkspace openURL:url]) {
+            [CHRouter.shared makeToast:@"Open Notifications in System Settings.".localized];
+        }
+    };
+    [section addFormItem:notification];
+
+    CHLogic *logic = CHLogic.shared;
+    NSString *sound = [logic.nsDataSource notificationSoundForUID:logic.me.uid];
+    CHFormValueItem *soundItem = [CHFormValueItem itemWithName:@"sound" title:@"Default Notification Sound".localized
+        value:notificationSoundTitle(sound)];
+    soundItem.action = ^(CHFormItem *itm) {
+        [weakSelf chooseSound:(CHFormValueItem *)itm];
+    };
+    [section addFormItem:soundItem];
+
     // SECURITY
     [form addFormSection:(section = [CHFormSection sectionWithTitle:@"SECURITY".localized])];
     item = [CHFormValueItem itemWithName:@"blocklist" title:@"Token blocklist".localized];
@@ -119,41 +173,24 @@
     };
     [section addFormItem:item];
     
-    // DATA
-//    [form addFormSection:(section = [CHFormSection sectionWithTitle:@"DATA".localized])];
-//    item = [CHFormValueItem itemWithName:@"images" title:@"Images".localized value:@(0)];
-//    item.action = ^(CHFormItem *itm) {
-//        [CHRouter.shared routeTo:@"/page/images" withParams:@{ @"show": @"detail" }];
-//    };
-//    [(CHFormValueItem *)item setFormatter:^(CHFormValueItem *item, NSNumber *value) {
-//        return [value formatFileSize];
-//    }];
-//    [section addFormItem:item];
-//    item = [CHFormValueItem itemWithName:@"audios" title:@"Audios".localized value:@(0)];
-//    item.action = ^(CHFormItem *itm) {
-//        [CHRouter.shared routeTo:@"/page/audios" withParams:@{ @"show": @"detail" }];
-//    };
-//    [(CHFormValueItem *)item setFormatter:^(CHFormValueItem *item, NSNumber *value) {
-//        return [value formatFileSize];
-//    }];
-//    [section addFormItem:item];
-//    item = [CHFormValueItem itemWithName:@"files" title:@"Files".localized value:@(0)];
-//    item.action = ^(CHFormItem *itm) {
-//        [CHRouter.shared routeTo:@"/page/files" withParams:@{ @"show": @"detail" }];
-//    };
-//    [(CHFormValueItem *)item setFormatter:^(CHFormValueItem *item, NSNumber *value) {
-//        return [value formatFileSize];
-//    }];
-//    [section addFormItem:item];
-//    item = [CHFormValueItem itemWithName:@"links" title:@"Links".localized value:@(0)];
-//    item.action = ^(CHFormItem *itm) {
-//        [CHRouter.shared routeTo:@"/page/links" withParams:@{ @"show": @"detail" }];
-//    };
-//    [(CHFormValueItem *)item setFormatter:^(CHFormValueItem *item, NSNumber *value) {
-//        return [value formatFileSize];
-//    }];
-//    [section addFormItem:item];
-    
+    [form addFormSection:(section = [CHFormSection sectionWithTitle:@"DATA".localized])];
+    NSDictionary *categories = @{@"images": @"Images".localized, @"audios": @"Audios".localized,
+        @"files": @"Files".localized, @"links": @"Links".localized};
+    for (NSString *key in @[@"images", @"audios", @"files", @"links"]) {
+        CHFormValueItem *dataItem = [CHFormValueItem itemWithName:key title:categories[key] value:@(0)];
+        dataItem.action = ^(CHFormItem *itm) {
+            CHLogic *logic = CHLogic.shared;
+            NSDictionary *managers = @{@"images": logic.webImageManager, @"audios": logic.webAudioManager,
+                @"files": logic.webFileManager, @"links": logic.webLinkManager};
+            CHDataItemsViewPage *page = [[CHDataItemsViewPage alloc] initWithTitle:categories[key] manager:managers[key]];
+            [CHRouter.shared pushViewController:page animated:YES];
+        };
+        dataItem.formatter = ^NSString *(CHFormValueItem *itm, NSNumber *value) {
+            return [value formatFileSize];
+        };
+        [section addFormItem:dataItem];
+    }
+
     // PERSONALIZE
     [form addFormSection:(section = [CHFormSection sectionWithTitle:@"PERSONALIZE".localized])];
     item = [CHFormValueItem itemWithName:@"actions" title:@"Action Scripts".localized];
@@ -201,5 +238,117 @@
     formView.form = form;
 }
 
+- (void)chooseAppearance:(CHFormValueItem *)item {
+    NSPopUpButton *choices = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 230, 26) pullsDown:NO];
+    [choices addItemsWithTitles:appearanceTitles()];
+    [choices selectItemAtIndex:CHTheme.shared.macAppearance];
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Appearance".localized;
+    alert.accessoryView = choices;
+    [alert addButtonWithTitle:@"Save".localized];
+    [alert addButtonWithTitle:@"Cancel".localized];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        NSInteger index = choices.indexOfSelectedItem;
+        if (result != NSAlertFirstButtonReturn || index < 0) return;
+        CHTheme.shared.macAppearance = index;
+        item.value = appearanceTitles()[index];
+        [self.formView reloadItem:item];
+    }];
+}
+
+- (void)chooseSound:(CHFormValueItem *)item {
+    CHLogic *logic = CHLogic.shared;
+    CHUserModel *account = logic.me;
+    if (!account) return;
+    NSArray<NSString *> *names = [@[@"", @"silent"] arrayByAddingObjectsFromArray:CHLogic.notificationSoundNames];
+    NSPopUpButton *choices = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 230, 26) pullsDown:NO];
+    for (NSString *name in names) {
+        [choices addItemWithTitle:notificationSoundTitle(name)];
+        choices.lastItem.representedObject = name;
+    }
+    NSString *current = [logic.nsDataSource notificationSoundForUID:account.uid];
+    NSUInteger index = [names indexOfObject:current ?: @""];
+    [choices selectItemAtIndex:index == NSNotFound ? 0 : index];
+    choices.target = self;
+    choices.action = @selector(previewSound:);
+
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Default Notification Sound".localized;
+    alert.accessoryView = choices;
+    [alert addButtonWithTitle:@"Save".localized];
+    [alert addButtonWithTitle:@"Cancel".localized];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        [self.soundPreview stop];
+        self.soundPreview = nil;
+        if (result != NSAlertFirstButtonReturn || logic.me != account) return;
+        NSString *name = choices.selectedItem.representedObject;
+        [logic.nsDataSource updateNotificationSound:name uid:account.uid];
+        item.value = notificationSoundTitle(name);
+        [self.formView reloadItem:item];
+    }];
+}
+
+- (void)previewSound:(NSPopUpButton *)sender {
+    [self.soundPreview stop];
+    self.soundPreview = nil;
+    NSString *name = sender.selectedItem.representedObject;
+    if (!name.length) {
+        NSBeep();
+    } else if ([CHLogic.notificationSoundNames containsObject:name]) {
+        self.soundPreview = [NSSound soundNamed:name];
+        [self.soundPreview play];
+    }
+}
+
+
+- (void)exportAccount {
+    CHUserModel *account = CHLogic.shared.me;
+    if (!account) return;
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = @"Chanify-Backup.png";
+    panel.message = @"Keep this backup private. Anyone with it can sign in to your account.".localized;
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        if (result != NSModalResponseOK || account != CHLogic.shared.me) return;
+        NSString *key = account.key.seckey.base64Code;
+        if (!key.length) {
+            [CHRouter.shared makeToast:@"Export failed".localized];
+            return;
+        }
+        NSString *backup = [@"chanify://offline/user?key=" stringByAppendingString:key];
+        CIFilter *filter = [CIFilter filterWithName:@"CIQRCodeGenerator"];
+        [filter setValue:[backup dataUsingEncoding:NSUTF8StringEncoding] forKey:@"inputMessage"];
+        CIImage *qr = filter.outputImage;
+        qr = [qr imageByCompositingOverImage:[CIImage imageWithColor:CIColor.whiteColor]];
+        CGRect bounds = CGRectInset(filter.outputImage.extent, -4, -4);
+        qr = [[qr imageByCroppingToRect:bounds] imageByApplyingTransform:CGAffineTransformMakeScale(8, 8)];
+        CGImageRef image = [[CIContext context] createCGImage:qr fromRect:qr.extent];
+        NSData *png = nil;
+        if (image != NULL) {
+            NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithCGImage:image];
+            png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+            CGImageRelease(image);
+        }
+        BOOL saved = [png writeToURL:panel.URL options:NSDataWritingAtomic error:nil];
+        [CHRouter.shared makeToast:(saved ? @"Export success".localized : @"Export failed".localized)];
+    }];
+}
+
+- (void)confirmDeleteAccount {
+    CHUserModel *account = CHLogic.shared.me;
+    if (!account || self.deletingAccount) return;
+    [CHRouter.shared showAlertWithTitle:@"Permanently delete this account and its data?".localized
+        action:@"Delete Account".localized handler:^{
+        if (account != CHLogic.shared.me || self.deletingAccount) return;
+        self.deletingAccount = YES;
+        [CHLogic.shared deleteAccountWithCompletion:^(CHLCode result) {
+            self.deletingAccount = NO;
+            if (result == CHLCodeOK) {
+                [CHRouter.shared routeTo:@"/page/login" withParams:@{@"noauth": @YES}];
+            } else {
+                [CHRouter.shared makeToast:@"Could not delete account. Try again when all nodes are reachable.".localized];
+            }
+        }];
+    }];
+}
 
 @end

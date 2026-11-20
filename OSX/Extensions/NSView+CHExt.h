@@ -18,7 +18,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (nullable __kindof NSView *)viewWithTagID:(NSInteger)tagID;
 - (void)setUserInteractionEnabled:(BOOL)userInteractionEnabled;
-- (void)setBackgroundColor:(NSColor *)color;
+- (void)setBackgroundColor:(nullable NSColor *)color;
+- (void)chRefreshBackgroundColors;
 - (void)setNeedsDisplay;
 - (void)setNeedsLayout;
 - (void)setCornerRadius:(CGFloat)cornerRadius;

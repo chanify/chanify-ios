@@ -18,6 +18,7 @@
 #import "CHPasteboard.h"
 #import "CHDevice.h"
 #import "CHToast.h"
+#import "CHScriptManager.h"
 #import "CHLogic.h"
 #import "CHToken.h"
 
@@ -426,6 +427,14 @@ typedef NS_ENUM(NSInteger, CHRouterShowMode) {
     [chanify addRoute:@"/action/pasteboard" handler:^BOOL(NSDictionary<NSString *,id> *parameters) {
         NSString *text = [NSString stringWithFormat:@"%@", [parameters valueForKey:@"text"]];
         [CHPasteboard.shared copyWithName:@"Custom Value".localized value:text];
+        return YES;
+    }];
+    [chanify addRoute:@"/action/run-script/:name" handler:^BOOL(NSDictionary<NSString *, id> *parameters) {
+        NSString *name = parameters[@"name"];
+        NSURL *url = parameters[JLRouteURLKey];
+        if (![CHLogic.shared.scriptManager runScript:name type:@"action" url:url]) {
+            [CHRouter.shared makeToast:@"Run script failed".localized];
+        }
         return YES;
     }];
     [chanify addRoute:@"/action/show-alert(/:message)" handler:^BOOL(NSDictionary<NSString *,id> *parameters) {

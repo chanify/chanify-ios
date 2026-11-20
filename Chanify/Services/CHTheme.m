@@ -8,6 +8,7 @@
 #import "CHTheme.h"
 #if TARGET_OS_OSX
 #   import "CHRouter+OSX.h"
+#   import "NSView+CHExt.h"
 #else
 #   import "CHRouter+iOS.h"
 #endif
@@ -58,6 +59,7 @@
         _messageSmallDigitalFont = [CHFont monospacedSystemFontOfSize:8 weight:NSFontWeightLight];
 
         [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:nil];
+        self.macAppearance = [NSUserDefaults.standardUserDefaults integerForKey:@kCHUIStyleKey];
 #else
         _cellBackgroundColor = UIBackgroundConfiguration.listGroupedCellConfiguration.backgroundColor;
         _textFont = [CHFont systemFontOfSize:16];
@@ -103,9 +105,27 @@
 
 #if TARGET_OS_OSX
 
+@synthesize macAppearance = _macAppearance;
+
+- (void)setMacAppearance:(CHMacAppearance)macAppearance {
+    NSAppearanceName name = nil;
+    switch (macAppearance) {
+        case CHMacAppearanceLight: name = NSAppearanceNameAqua; break;
+        case CHMacAppearanceDark: name = NSAppearanceNameDarkAqua; break;
+        default: macAppearance = CHMacAppearanceSystem; break;
+    }
+    _macAppearance = macAppearance;
+    NSApp.appearance = name ? [NSAppearance appearanceNamed:name] : nil;
+    [NSUserDefaults.standardUserDefaults setInteger:macAppearance forKey:@kCHUIStyleKey];
+}
+
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     if ([keyPath isEqualToString:@"effectiveAppearance"]) {
-        [NSAppearance setCurrentAppearance:NSApp.effectiveAppearance];
+        dispatch_main_async(^{
+            for (NSWindow *window in NSApp.windows) {
+                [window.contentView chRefreshBackgroundColors];
+            }
+        });
     }
 }
 

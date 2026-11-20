@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface CHCollectionView : NSCollectionView
 
+@property (nonatomic, copy, nullable) NSMenu * _Nullable (^itemMenu)(NSIndexPath *);
+
 - (instancetype)initWithLayout:(NSCollectionViewFlowLayout *)layout;
 - (void)setBackgroundColor:(NSColor *)color;
 

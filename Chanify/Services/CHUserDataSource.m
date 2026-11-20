@@ -93,7 +93,7 @@ static int CHMessageReadCancelled(void *context) {
                 CHLogI("Open database: %s", dbURL.path.cstr);
             }
         }];
-#if TARGET_OS_IOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
         // Add only lightweight tracking here. FTS initialization never runs in message writes.
         [self.dbQueue inDatabase:^(FMDatabase *db) {
             if (db.userVersion == 3 || db.userVersion == 4) self.searchTrackingReady = [CHMessageSearch prepareTrackingInDatabase:db];
