@@ -1,0 +1,3 @@
+# Pause on the main thread with Settings visible in the iOS simulator.
+expression -l objc++ -- @import UIKit;
+expression -l objc++ -O -- ({ UIViewController *settings = [NSClassFromString(@"CHSettingsViewController") new]; [settings loadViewIfNeeded]; [settings viewWillAppear:NO]; NSObject *item = (NSObject *)[(id)[settings valueForKey:@"form"] formItemWithName:@"icp"]; UIListContentConfiguration *config = [item valueForKey:@"configuration"]; [config.secondaryText isEqualToString:@"沪ICP备2026028812号-3A"] && [config.text isEqualToString:[NSBundle.mainBundle localizedStringForKey:@"ICP Filing" value:nil table:nil]] && [item valueForKey:@"action"] ? @"PASS: localized filing link" : @"FAIL: check filing row"; })
