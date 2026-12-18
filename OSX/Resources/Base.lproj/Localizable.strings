@@ -202,6 +202,8 @@
 "Open Window"="Open Window";
 "Close Window"="Close Window";
 "Edit"="Edit";
+"Undo"="Undo";
+"Redo"="Redo";
 "Cut"="Cut";
 "Copy"="Copy";
 "Paste"="Paste";
@@ -231,3 +233,49 @@
 "Please wait for the current operation, then try again."="Please wait for the current operation, then try again.";
 
 "Generation has started. Retry with the same expiry date if the request fails." = "Generation has started. Retry with the same expiry date if the request fails.";
+
+"This message is no longer available" = "This message is no longer available";
+"Channel Details" = "Channel Details";
+"Select Messages" = "Select Messages";
+"Delete Selected Messages" = "Delete Selected Messages";
+"Go to Latest Message" = "Go to Latest Message";
+"Delete selected messages?" = "Delete selected messages?";
+"Could not delete selected messages" = "Could not delete selected messages";
+
+"Could not create account" = "Could not create account";
+"Could not delete account. Try again when all nodes are reachable." = "Could not delete account. Try again when all nodes are reachable.";
+"Could not delete script" = "Could not delete script";
+"Could not save script" = "Could not save script";
+"Create Account" = "Create Account";
+"Delete Account" = "Delete Account";
+"Delete Cached Item" = "Delete Cached Item";
+"Delete this cached item?" = "Delete this cached item?";
+"Delete this script?" = "Delete this script?";
+"Edit Script" = "Edit Script";
+"Hide Channel" = "Hide Channel";
+"Keep this backup private. Anyone with it can sign in to your account." = "Keep this backup private. Anyone with it can sign in to your account.";
+"Link unavailable" = "Link unavailable";
+"Load More" = "Load More";
+"Message search is unavailable" = "Message search is unavailable";
+"No matching messages" = "No matching messages";
+"Node Details" = "Node Details";
+"Open" = "Open";
+"Permanently delete this account and its data?" = "Permanently delete this account and its data?";
+"Resync Device" = "Resync Device";
+"Save" = "Save";
+"Search could not finish. Try a longer keyword or try again." = "Search could not finish. Try a longer keyword or try again.";
+"Search messages" = "Search messages";
+"Show Channel" = "Show Channel";
+"Show Hidden Channels" = "Show Hidden Channels";
+"Some messages are not yet searchable" = "Some messages are not yet searchable";
+"action" = "action";
+"module" = "module";
+
+"Follow System" = "Follow System";
+"Silent" = "Silent";
+"Glass" = "Glass";
+"Ping" = "Ping";
+"Pop" = "Pop";
+"System Notification Settings" = "System Notification Settings";
+"Open Notifications in System Settings." = "Open Notifications in System Settings.";
+"Default Notification Sound" = "Default Notification Sound";

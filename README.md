@@ -156,7 +156,7 @@ echo $response;
 Requirements:
 
 - Xcode
-- protoc 36.2 (for the Objective-C code generated from `CHTP.proto`)
+- protoc 37.0 (for the Objective-C code generated from `CHTP.proto`)
 
 Init project
 

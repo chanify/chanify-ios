@@ -24,6 +24,14 @@
     }
 }
 
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    NSIndexPath *path = [self indexPathForItemAtPoint:[self convertPoint:event.locationInWindow fromView:nil]];
+    if (path != nil && self.itemMenu != nil) {
+        return self.itemMenu(path);
+    }
+    return [super menuForEvent:event];
+}
+
 - (void)setBackgroundColor:(NSColor *)color {
     self.backgroundColors = @[color];
 }

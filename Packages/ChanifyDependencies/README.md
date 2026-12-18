@@ -10,12 +10,12 @@ Protobuf is upgraded to match the installed compiler:
 | FMDB | 2.7.12 | https://github.com/ccgus/fmdb |
 | JLRoutes | 2.1 | https://github.com/joeldev/JLRoutes |
 | Masonry | 1.1.0 | https://github.com/SnapKit/Masonry |
-| Protobuf (Objective-C runtime) | 5.36.2 (upstream v36.2) | https://github.com/protocolbuffers/protobuf |
+| Protobuf (Objective-C runtime) | 5.37.0 (upstream v37.0) | https://github.com/protocolbuffers/protobuf |
 
 FMDB, JLRoutes and Masonry were copied unchanged from the locked installation.
-Protobuf Objective-C sources are copied unchanged from the official v36.2 release:
-https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protobuf-36.2.tar.gz
-Archive SHA-256: `3d9642a662d10e68ebae5e53f14dcce5105684212d5078f8e0d47d1ab3ae6b64`.
+Protobuf Objective-C sources are copied unchanged from the official v37.0 release:
+https://github.com/protocolbuffers/protobuf/releases/download/v37.0/protobuf-37.0.tar.gz
+Archive SHA-256: `d754516f16e6b7ebe8a7bb7584e58660732cfff9e26a06d559153d72ed52467d`.
 Only top-level Objective-C headers and implementations are included, excluding
 `GPBProtocolBuffers.m` (the amalgamation would duplicate the separately compiled
 implementations). Optional Swift unknown-field convenience extensions are not
@@ -33,11 +33,11 @@ not distribution as a remote package with unsafe flags.
 The existing Xcode build rules generate `CHTP.pbobjc.h` and `CHTP.pbobjc.m` from
 `Chanify/Models/CHTP.proto` in the derived-file directory, with ARC disabled for
 the generated implementation. Generated sources are not edited or checked in.
-Install the upstream **protoc 36.2** compiler and make it available to Xcode on
+Install the upstream **protoc 37.0** compiler and make it available to Xcode on
 `PATH` (the script also checks the standard Homebrew locations), or set the
 Xcode build setting `PROTOC` to its absolute path. Obtain it
-from https://github.com/protocolbuffers/protobuf/releases/tag/v36.2 .
-The Objective-C runtime version `5.36.2` corresponds to compiler release `36.2`.
+from https://github.com/protocolbuffers/protobuf/releases/tag/v37.0 .
+The Objective-C runtime version `5.37.0` corresponds to compiler release `37.0`.
 Upgrade the compiler and runtime together and validate message serialization.
 
 ## Licenses and updates
@@ -69,10 +69,7 @@ upstream Objective-C runtime's supported deployment targets. The Watch app, its 
 because the Xcode 27.2 SDK no longer accepts older deployment targets. Full application and extension
 builds must also be checked in Xcode.
 
-Validation with protoc 36.2 and Xcode 27.2 passed for macOS, iOS arm64 (15.0),
-and the watchOS runtime arm64_32 (9.0). The macOS integration checks also passed.
-An Xcode MCP build of the iOS scheme passed on the iPhone 17 simulator
-(iOS 27.2), including its bundled extensions and Watch targets. This verifies
-compilation and linking, not runtime behavior. The macOS scheme still fails to
-link because `CHFormOption` and `CHScriptViewController` implementations are
-missing from that target; macOS application build validation remains incomplete.
+With protoc 37.0 and Objective-C runtime 5.37.0, the dependency checks and
+Debug builds for the iOS Simulator (including Watch and extensions) and macOS
+passed with code signing disabled. The compiler warns that Objective-C support
+is deprecated and scheduled for removal in Q1 2027.

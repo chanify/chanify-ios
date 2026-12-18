@@ -9,6 +9,14 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+#if TARGET_OS_OSX
+typedef NS_ENUM(NSInteger, CHMacAppearance) {
+    CHMacAppearanceSystem,
+    CHMacAppearanceLight,
+    CHMacAppearanceDark,
+};
+#endif
+
 @interface CHTheme : NSObject
 
 @property (nonatomic, readonly, strong) CHColor *tintColor;
@@ -37,6 +45,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, strong) CHFont *messageSmallDigitalFont;
 
 #if TARGET_OS_OSX
+@property (nonatomic) CHMacAppearance macAppearance;
 @property (nonatomic, readonly, strong) CHColor *separatorLineColor;
 @property (nonatomic, readonly, strong) CHColor *selectedCellBackgroundColor;
 #else

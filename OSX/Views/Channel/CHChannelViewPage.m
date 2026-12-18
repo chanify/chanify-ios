@@ -24,6 +24,7 @@
 @property (nonatomic, readonly, strong) CHScrollView *scrollView;
 @property (nonatomic, readonly, strong) CHCollectionView *listView;
 @property (nonatomic, readonly, strong) CHMsgsDataSource *dataSource;
+@property (nonatomic, copy, nullable) NSString *targetMID;
 
 @end
 
@@ -37,14 +38,14 @@
         
         self.title = self.model.title;
         self.backgroundColor = theme.backgroundColor;
-        self.rightBarButtonItem = [CHBarButtonItem itemWithTitle:@"⋯" target:self action:@selector(actionInfo:)];
+        self.rightBarButtonItem = [CHBarButtonItem itemWithTitle:@"⋯" target:self action:@selector(actionShowMenu:)];
 
         NSCollectionViewFlowLayout *layout = [NSCollectionViewFlowLayout new];
         layout.minimumLineSpacing = 16;
         CHCollectionView *listView = [[CHCollectionView alloc] initWithLayout:layout];
         _listView = listView;
         listView.backgroundColor = theme.groupedBackgroundColor;
-        listView.allowsMultipleSelection = NO;
+        listView.allowsMultipleSelection = YES;
         listView.selectable = NO;
         listView.delegate = self;
         
@@ -64,7 +65,12 @@
         
         [CHLogic.shared addDelegate:self];
         
-        [self.dataSource reset:NO];
+        id mid = params[@"mid"];
+        if ([mid isKindOfClass:NSString.class] && [mid length] > 0) {
+            self.targetMID = mid;
+        } else {
+            [self.dataSource reset:NO];
+        }
     }
     return self;
 }
@@ -79,7 +85,7 @@
 }
 
 - (BOOL)isEqualWithParameters:(NSDictionary *)params {
-    return [self.model.cid isEqual:[params valueForKey:@"cid"]];
+    return !params[@"mid"] && !self.dataSource.isBrowsingHistory && [self.model.cid isEqual:params[@"cid"]];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -100,6 +106,15 @@
     CGFloat insets = scroller.contentInsets.top + scroller.contentInsets.bottom;
     [super layout];
     scroller.frame = self.bounds;
+    if (self.targetMID != nil && !NSIsEmptyRect(scroller.bounds)) {
+        NSString *mid = self.targetMID;
+        self.targetMID = nil;
+        if (![self.dataSource showMessageWithMID:mid]) {
+            [self.dataSource reset:NO];
+            [CHRouter.shared makeToast:@"This message is no longer available".localized];
+        }
+        return;
+    }
     if (offset.y + height >= allH + insets) {
         offset.y += height - NSHeight(scroller.documentVisibleRect);
         [scroller.documentView scrollPoint:offset];
@@ -107,8 +122,8 @@
 }
 
 #pragma mark - NSCollectionViewDelegate
-- (void)collectionView:(NSCollectionView *)collectionView didSelectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
-    [self.dataSource selectItemWithIndexPaths:indexPaths];
+- (NSSet<NSIndexPath *> *)collectionView:(NSCollectionView *)collectionView shouldSelectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
+    return [self.dataSource messageIndexPathsFromIndexPaths:indexPaths];
 }
 
 #pragma mark - NSCollectionViewDelegateFlowLayout
@@ -122,15 +137,18 @@
 
 #pragma mark - CHScrollViewDelegate
 - (void)scrollViewDidScroll:(CHScrollView *)scrollView {
-    if (scrollView.documentVisibleRect.origin.y <= 0) {
+    NSRect visible = scrollView.documentVisibleRect;
+    if (NSMinY(visible) <= 0) {
         [self.dataSource scrollViewDidScroll];
+    }
+    if (NSMaxY(visible) >= NSMaxY(scrollView.documentView.bounds) - 1) {
+        [self.dataSource loadNewerMessages];
     }
 }
 
 #pragma mark - CHLogicDelegate
 - (void)logicMessagesUpdated:(NSArray<NSString *> *)mids {
-    // TODO: Fix recive unordered messages.
-    [self.dataSource loadLatestMessage:YES];
+    if (self.targetMID == nil) [self.dataSource messagesUpdated:mids];
 }
 
 - (void)logicMessageDeleted:(CHMessageModel *)model {
@@ -148,6 +166,54 @@
 }
 
 #pragma mark - Action Methods
+- (void)actionShowMenu:(NSButton *)sender {
+    NSMenu *menu = [NSMenu new];
+    menu.autoenablesItems = NO;
+
+    NSMenuItem *details = [menu addItemWithTitle:@"Channel Details".localized action:@selector(actionInfo:) keyEquivalent:@""];
+    details.target = self;
+
+    BOOL selecting = self.listView.isSelectable;
+    NSMenuItem *selection = [menu addItemWithTitle:(selecting ? @"Done".localized : @"Select Messages".localized)
+        action:@selector(actionToggleSelection:) keyEquivalent:@""];
+    selection.target = self;
+    if (selecting) {
+        NSMenuItem *remove = [menu addItemWithTitle:@"Delete Selected Messages".localized action:@selector(actionDeleteSelected:) keyEquivalent:@""];
+        remove.target = self;
+        remove.enabled = self.dataSource.selectedMessageIDs.count > 0;
+    }
+
+    NSMenuItem *latest = [menu addItemWithTitle:@"Go to Latest Message".localized action:@selector(actionShowLatest:) keyEquivalent:@""];
+    latest.target = self;
+    [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSHeight(sender.bounds)) inView:sender];
+}
+
+- (void)actionToggleSelection:(id)sender {
+    [self.dataSource clearActivedCellItem];
+    if (self.listView.isSelectable) self.listView.selectionIndexPaths = [NSSet set];
+    self.listView.selectable = !self.listView.isSelectable;
+}
+
+- (void)actionDeleteSelected:(id)sender {
+    NSArray<NSString *> *mids = self.dataSource.selectedMessageIDs;
+    if (mids.count == 0) return;
+
+    CHUserDataSource *account = CHLogic.shared.userDataSource;
+    [CHRouter.shared showAlertWithTitle:@"Delete selected messages?".localized action:@"Delete".localized handler:^{
+        if (account != CHLogic.shared.userDataSource) return;
+        if ([CHLogic.shared deleteMessages:mids]) {
+            [self actionToggleSelection:nil];
+        } else {
+            [CHRouter.shared makeToast:@"Could not delete selected messages".localized];
+        }
+    }];
+}
+
+- (void)actionShowLatest:(id)sender {
+    if (self.listView.isSelectable) [self actionToggleSelection:nil];
+    [self.dataSource reset:NO];
+}
+
 - (void)actionInfo:(id)sender {
     [CHRouter.shared routeTo:@"/page/channel/detail" withParams:@{ @"cid": self.model.cid }];
 }

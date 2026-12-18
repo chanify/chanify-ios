@@ -73,7 +73,7 @@
             self.enabled = status;
         });
     }];
-#if !TARGET_OS_WATCH
+#if TARGET_OS_IOS
     [self.center removeAllDeliveredNotifications];
 #endif
 }
@@ -87,6 +87,12 @@
 
 #pragma mark - UNUserNotificationCenterDelegate
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center willPresentNotification:(UNNotification *)notification withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
+#if TARGET_OS_OSX
+    if (notification.request.trigger == nil && [notification.request.identifier hasPrefix:@"chanify."]) {
+        completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList | UNNotificationPresentationOptionSound);
+        return;
+    }
+#endif
     [self.delegate receiveNotification:notification];
 #if TARGET_OS_WATCH
     completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList | UNNotificationPresentationOptionSound);

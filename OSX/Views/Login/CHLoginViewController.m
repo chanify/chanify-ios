@@ -12,9 +12,11 @@
 #import "CHRouter.h"
 #import "CHLogic.h"
 #import "CHTheme.h"
+#import "CHSecKey.h"
 
 @interface CHLoginViewController () <CHLoginQrCodeViewDelegate, CHLoginAccountViewDelegate>
 
+@property (nonatomic) BOOL authenticating;
 @property (nonatomic, readonly, strong) CHLoginQrCodeView *loginQrCodeView;
 @property (nonatomic, readonly, strong) CHLoginAccountView *loginAccountView;
 
@@ -32,8 +34,10 @@
     button.action = @selector(actionChangeLoginMode:);
     button.titleFont = theme.mediumFont;
     button.titleTintColor = theme.tintColor;
-    [self.view addSubview:button];
-    [button mas_makeConstraints:^(MASConstraintMaker *make) {
+    NSButton *create = [NSButton buttonWithTitle:@"Create Account".localized target:self action:@selector(actionCreateAccount:)];
+    NSStackView *buttons = [NSStackView stackViewWithViews:@[button, create]];
+    [self.view addSubview:buttons];
+    [buttons mas_makeConstraints:^(MASConstraintMaker *make) {
         make.centerX.equalTo(self.view);
         make.bottom.equalTo(self.view).offset(-12);
     }];
@@ -42,7 +46,7 @@
     [self.view addSubview:(_loginQrCodeView = loginQrCodeView)];
     [loginQrCodeView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.left.right.equalTo(self.view);
-        make.bottom.equalTo(button.mas_top).offset(-8);
+        make.bottom.equalTo(buttons.mas_top).offset(-8);
     }];
     loginQrCodeView.delegate = self;
     
@@ -77,6 +81,21 @@
     [self updateUIStatus:button];
 }
 
+- (void)actionCreateAccount:(NSButton *)sender {
+    if (self.authenticating) return;
+    self.authenticating = YES;
+    sender.enabled = NO;
+    [CHLogic.shared bindAccount:[CHSecKey new] completion:^(CHLCode result) {
+        self.authenticating = NO;
+        sender.enabled = YES;
+        if (result == CHLCodeOK) {
+            [CHRouter.shared routeTo:@"/page/main"];
+        } else {
+            [CHRouter.shared makeToast:@"Could not create account".localized];
+        }
+    }];
+}
+
 #pragma mark - Private Methods
 - (void)updateUIStatus:(NSButton *)button {
     if (self.loginQrCodeView.hidden) {
@@ -87,9 +106,11 @@
 }
 
 - (void)loginWithURL:(NSURL *)url view:(id<CHLoginViewItem>)view {
+    if (self.authenticating) return;
     if (url == nil || ![url.scheme isEqual: @"chanify"] || ![url.host isEqual: @"offline"] || ![url.path isEqual: @"/user"]) {
         [view setStatusText:@"Import account failed!".localized];
     } else {
+        self.authenticating = YES;
         [view setShowIndicator:YES];
         NSString *key = @"";
         NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
@@ -106,6 +127,7 @@
                 [view setStatusText:@"Import account failed!".localized];
                 [CHRouter.shared makeToast:@"Import account failed".localized];
             }
+            self.authenticating = NO;
             [view setShowIndicator:NO];
         }];
     }

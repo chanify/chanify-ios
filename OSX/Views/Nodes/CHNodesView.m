@@ -13,6 +13,7 @@
 #import "CHRouter.h"
 #import "CHTheme.h"
 #import "CHLogic.h"
+#import "CHNotification.h"
 
 static NSString *const cellIdentifier = @"CHNodeCellView";
 
@@ -65,6 +66,11 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHNodeModel *> CHNodeDiffableSn
             }
             return item;
         }];
+        listView.itemMenu = ^NSMenu *(NSIndexPath *path) {
+            @strongify(self);
+            CHNodeModel *node = [self.dataSource itemIdentifierForIndexPath:path];
+            return node ? [self menuForNode:node] : nil;
+        };
         [CHLogic.shared addDelegate:self];
     }
     return self;
@@ -122,8 +128,38 @@ typedef NSDiffableDataSourceSnapshot<NSString *, CHNodeModel *> CHNodeDiffableSn
 }
 
 #pragma mark - Action Methods
+- (NSMenu *)menuForNode:(CHNodeModel *)node {
+    NSMenu *menu = [NSMenu new];
+    menu.autoenablesItems = NO;
+    NSMenuItem *details = [menu addItemWithTitle:@"Node Details".localized action:@selector(openNodeDetails:) keyEquivalent:@""];
+    details.target = self;
+    details.representedObject = node.nid;
+    if (node.isStoreDevice && !node.isSystem) {
+        NSMenuItem *sync = [menu addItemWithTitle:@"Resync Device".localized action:@selector(resyncNode:) keyEquivalent:@""];
+        sync.target = self;
+        sync.representedObject = node.nid;
+    }
+    return menu;
+}
+
+- (void)openNodeDetails:(NSMenuItem *)sender {
+    [CHRouter.shared routeTo:@"/page/node" withParams:@{@"nid": sender.representedObject, @"show": @"detail"}];
+}
+
+- (void)resyncNode:(NSMenuItem *)sender {
+    CHNodeModel *node = [CHLogic.shared.userDataSource nodeWithNID:sender.representedObject];
+    NSData *token = CHNotification.shared.pushToken;
+    if (!node.isStoreDevice || !token.length) {
+        [CHRouter.shared makeToast:@"Sync device info failed".localized];
+        return;
+    }
+    [CHLogic.shared updatePushToken:token node:node completion:^(CHLCode result) {
+        [CHRouter.shared makeToast:(result == CHLCodeOK ? @"Sync device info success".localized : @"Sync device info failed".localized)];
+    }];
+}
+
 - (void)actionAddNode:(id)sender {
-    [CHRouter.shared routeTo:@"page/node/new" withParams:@{ @"show": @"present" }];
+    [CHRouter.shared routeTo:@"/page/node/new" withParams:@{ @"show": @"present" }];
 }
 
 #pragma mark - Private Methods

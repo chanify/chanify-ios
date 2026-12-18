@@ -18,6 +18,7 @@
 #import "CHPasteboard.h"
 #import "CHDevice.h"
 #import "CHToast.h"
+#import "CHScriptManager.h"
 #import "CHLogic.h"
 #import "CHToken.h"
 
@@ -428,6 +429,14 @@ typedef NS_ENUM(NSInteger, CHRouterShowMode) {
         [CHPasteboard.shared copyWithName:@"Custom Value".localized value:text];
         return YES;
     }];
+    [chanify addRoute:@"/action/run-script/:name" handler:^BOOL(NSDictionary<NSString *, id> *parameters) {
+        NSString *name = parameters[@"name"];
+        NSURL *url = parameters[JLRouteURLKey];
+        if (![CHLogic.shared.scriptManager runScript:name type:@"action" url:url]) {
+            [CHRouter.shared makeToast:@"Run script failed".localized];
+        }
+        return YES;
+    }];
     [chanify addRoute:@"/action/show-alert(/:message)" handler:^BOOL(NSDictionary<NSString *,id> *parameters) {
         NSString *title = [parameters valueForKey:@"title"];
         NSString *message = [parameters valueForKey:@"message"];
@@ -519,8 +528,8 @@ typedef NS_ENUM(NSInteger, CHRouterShowMode) {
     editMenuItem.submenu = editMenu;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wundeclared-selector"
-    [editMenu addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
-    [editMenu addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
+    [editMenu addItemWithTitle:@"Undo".localized action:@selector(undo:) keyEquivalent:@"z"];
+    [editMenu addItemWithTitle:@"Redo".localized action:@selector(redo:) keyEquivalent:@"Z"];
 #pragma clang diagnostic pop
     [editMenu addItem:NSMenuItem.separatorItem];
     [editMenu addItemWithTitle:@"Cut".localized action:@selector(cut:) keyEquivalent:@"x"];

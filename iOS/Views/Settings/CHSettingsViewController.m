@@ -277,6 +277,11 @@
     [form addFormSection:(section = [CHFormSection sectionWithTitle:@"ABOUT".localized])];
     item = [CHFormValueItem itemWithName:@"version" title:@"Version".localized value:CHDevice.shared.version];
     [section addFormItem:item];
+    item = [CHFormValueItem itemWithName:@"icp" title:@"ICP Filing".localized value:@"沪ICP备2026028812号-3A"];
+    item.action = ^(CHFormItem *itm) {
+        [CHRouter.shared routeTo:@"https://beian.miit.gov.cn/" withParams:@{ @"title": @"ICP Filing".localized, @"show": @"detail" }];
+    };
+    [section addFormItem:item];
     item = [CHFormValueItem itemWithName:@"privacy" title:@"Privacy Policy".localized];
     item.action = ^(CHFormItem *itm) {
         [CHRouter.shared routeTo:@"/page/privacy" withParams:@{ @"show": @"detail" }];

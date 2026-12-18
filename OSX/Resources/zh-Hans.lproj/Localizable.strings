@@ -187,6 +187,7 @@
 "msg.file"="发送文件消息";
 "msg.timeline"="发送时间线消息";
 
+"Add channel"="添加频道";
 "Login with QrCode"="使用二维码登录";
 "Login with Account"="使用账号登录";
 "About Chanify"="关于 Chanify";
@@ -201,6 +202,8 @@
 "Open Window"="打开窗口";
 "Close Window"="关闭窗口";
 "Edit"="编辑";
+"Undo"="撤销";
+"Redo"="重做";
 "Cut"="剪切";
 "Copy"="复制";
 "Paste"="粘贴";
@@ -230,3 +233,49 @@
 "Please wait for the current operation, then try again."="请等待当前操作完成后重试。";
 
 "Generation has started. Retry with the same expiry date if the request fails." = "已开始生成。若请求失败，请使用相同有效期重试。";
+
+"This message is no longer available" = "该消息已不存在";
+"Channel Details" = "频道详情";
+"Select Messages" = "选择消息";
+"Delete Selected Messages" = "删除所选消息";
+"Go to Latest Message" = "跳到最新消息";
+"Delete selected messages?" = "删除所选消息？";
+"Could not delete selected messages" = "无法删除所选消息";
+
+"Could not create account" = "无法创建账号";
+"Could not delete account. Try again when all nodes are reachable." = "无法删除账号。请在所有节点均可访问后重试。";
+"Could not delete script" = "无法删除脚本";
+"Could not save script" = "无法保存脚本";
+"Create Account" = "创建账号";
+"Delete Account" = "删除账号";
+"Delete Cached Item" = "删除缓存条目";
+"Delete this cached item?" = "删除此缓存条目？";
+"Delete this script?" = "删除此脚本？";
+"Edit Script" = "编辑脚本";
+"Hide Channel" = "隐藏频道";
+"Keep this backup private. Anyone with it can sign in to your account." = "请妥善保管此备份。任何持有此备份的人都可以登录你的账号。";
+"Link unavailable" = "链接不可用";
+"Load More" = "加载更多";
+"Message search is unavailable" = "消息搜索暂不可用";
+"No matching messages" = "未找到匹配的消息";
+"Node Details" = "节点详情";
+"Open" = "打开";
+"Permanently delete this account and its data?" = "永久删除此账号及其数据？";
+"Resync Device" = "重新同步设备";
+"Save" = "保存";
+"Search could not finish. Try a longer keyword or try again." = "搜索未能完成，请使用更具体的关键词或重试。";
+"Search messages" = "搜索消息";
+"Show Channel" = "显示频道";
+"Show Hidden Channels" = "显示隐藏频道";
+"Some messages are not yet searchable" = "部分消息尚未加入搜索";
+"action" = "动作";
+"module" = "模块";
+
+"Follow System" = "跟随系统";
+"Silent" = "静音";
+"Glass" = "玻璃声";
+"Ping" = "叮声";
+"Pop" = "啵声";
+"System Notification Settings" = "系统通知设置";
+"Open Notifications in System Settings." = "请在系统设置中打开「通知」。";
+"Default Notification Sound" = "默认通知提示音";
