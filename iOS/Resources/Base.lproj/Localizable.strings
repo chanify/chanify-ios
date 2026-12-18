@@ -226,6 +226,7 @@
 // Server-scoped sending tokens
 "Generate Server Token"="Generate Server Token";
 "auth.server-token"="Server-wide sending tokens";
+"mcp"="MCP support";
 "This token can send messages to different channels on this server. If no channel is specified, messages go to Uncategorized."="This token can send messages to different channels on this server. If no channel is specified, messages go to Uncategorized.";
 "Server token unavailable. Refresh or reconnect this node."="Server token unavailable. Refresh or reconnect this node.";
 "Choose an expiry date, then tap Generate Token."="Choose an expiry date, then tap Generate Token.";

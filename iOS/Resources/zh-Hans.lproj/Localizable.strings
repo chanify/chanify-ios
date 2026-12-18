@@ -226,6 +226,7 @@
 // Server-scoped sending tokens
 "Generate Server Token"="生成服务器发送令牌";
 "auth.server-token"="服务器级发送令牌";
+"mcp"="支持 MCP";
 "This token can send messages to different channels on this server. If no channel is specified, messages go to Uncategorized."="此令牌可向当前服务器的不同频道发送消息。未指定频道时发送到未分类频道。";
 "Server token unavailable. Refresh or reconnect this node."="无法生成服务器令牌，请刷新或重新连接此节点。";
 "Choose an expiry date, then tap Generate Token."="选择有效期后，点击“生成令牌”。";

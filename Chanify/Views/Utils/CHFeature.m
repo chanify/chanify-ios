@@ -26,6 +26,7 @@
             @"platform.watchos": @"applewatch",
             @"register.limit": @"lock.shield",
             @"auth.server-token": @"key",
+            @"mcp": @"puzzlepiece.extension",
         };
     });
     NSString *image = [iconTable objectForKey:name];

@@ -187,6 +187,7 @@
 "msg.file"="发送文件消息";
 "msg.timeline"="发送时间线消息";
 
+"Add channel"="添加频道";
 "Login with QrCode"="使用二维码登录";
 "Login with Account"="使用账号登录";
 "About Chanify"="关于 Chanify";
@@ -201,6 +202,8 @@
 "Open Window"="打开窗口";
 "Close Window"="关闭窗口";
 "Edit"="编辑";
+"Undo"="撤销";
+"Redo"="重做";
 "Cut"="剪切";
 "Copy"="复制";
 "Paste"="粘贴";
@@ -270,6 +273,9 @@
 
 "Follow System" = "跟随系统";
 "Silent" = "静音";
+"Glass" = "玻璃声";
+"Ping" = "叮声";
+"Pop" = "啵声";
 "System Notification Settings" = "系统通知设置";
 "Open Notifications in System Settings." = "请在系统设置中打开「通知」。";
 "Default Notification Sound" = "默认通知提示音";

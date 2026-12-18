@@ -528,8 +528,8 @@ typedef NS_ENUM(NSInteger, CHRouterShowMode) {
     editMenuItem.submenu = editMenu;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wundeclared-selector"
-    [editMenu addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
-    [editMenu addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
+    [editMenu addItemWithTitle:@"Undo".localized action:@selector(undo:) keyEquivalent:@"z"];
+    [editMenu addItemWithTitle:@"Redo".localized action:@selector(redo:) keyEquivalent:@"Z"];
 #pragma clang diagnostic pop
     [editMenu addItem:NSMenuItem.separatorItem];
     [editMenu addItemWithTitle:@"Cut".localized action:@selector(cut:) keyEquivalent:@"x"];

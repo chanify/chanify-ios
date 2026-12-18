@@ -202,6 +202,8 @@
 "Open Window"="Open Window";
 "Close Window"="Close Window";
 "Edit"="Edit";
+"Undo"="Undo";
+"Redo"="Redo";
 "Cut"="Cut";
 "Copy"="Copy";
 "Paste"="Paste";
@@ -271,6 +273,9 @@
 
 "Follow System" = "Follow System";
 "Silent" = "Silent";
+"Glass" = "Glass";
+"Ping" = "Ping";
+"Pop" = "Pop";
 "System Notification Settings" = "System Notification Settings";
 "Open Notifications in System Settings." = "Open Notifications in System Settings.";
 "Default Notification Sound" = "Default Notification Sound";

@@ -39,7 +39,7 @@ static NSArray<NSString *> *appearanceTitles(void) {
 
 static NSString *notificationSoundTitle(NSString *name) {
     if ([name isEqualToString:@"silent"]) return @"Silent".localized;
-    return [CHLogic.notificationSoundNames containsObject:name] ? name : @"Default".localized;
+    return [CHLogic.notificationSoundNames containsObject:name] ? name.localized : @"Default".localized;
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
