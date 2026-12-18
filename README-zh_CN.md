@@ -156,7 +156,7 @@ echo $response;
 依赖第三方工具:
 
 - Xcode
-- protoc 36.2（用于生成 Objective-C 消息代码）
+- protoc 37.0（用于生成 Objective-C 消息代码）
 
 
 打开项目（依赖由本地 Swift Package 提供）

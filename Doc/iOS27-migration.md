@@ -10,7 +10,7 @@ Ruby are no longer required. Dependencies are supplied by the local Swift packag
 in `Packages/ChanifyDependencies`. See its [README](../Packages/ChanifyDependencies/README.md)
 for versions, licenses, source checksums and update instructions.
 
-Protobuf generation requires **protoc 36.2**, matching Objective-C runtime 5.36.2.
+Protobuf generation requires **protoc 37.0**, matching Objective-C runtime 5.37.0.
 Make the compiler available to Xcode through `PATH`, a standard Homebrew location,
 or the `PROTOC` build setting. Generated sources belong in DerivedData and must
 not be edited or committed.
